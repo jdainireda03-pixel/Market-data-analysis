@@ -1,0 +1,71 @@
+"""Tests couvrant les exigences et les scénarios de validation."""
+
+from datetime import date, timedelta
+import pandas as pd
+
+from src.analyzer import compute_indicators
+from src.signals import compare_thresholds, detect_signals
+from src.validator import validate_asset_series
+
+
+def _make_series(prices, start=date(2026, 1, 1)):
+    return pd.DataFrame(
+        {
+            "date": [start + timedelta(days=i) for i in range(len(prices))],
+            "asset": ["ALPHA"] * len(prices),
+            "price": prices,
+            "volume": [1000] * len(prices),
+        }
+    )
+
+
+def test_short_series_produces_no_sma10():
+    """Scénario de validation 1 : une série < 10 valeurs ne produit pas de SMA10."""
+    df = _make_series([10, 11, 12, 13, 14, 15, 16, 17, 18])  # 9 observations
+    result = compute_indicators(df)
+    assert result["sma_5"].notna().sum() == 5
+    assert result["sma_10"].isna().all()
+
+
+def test_no_duplicate_alerts_without_signal_change():
+    """Scénario de validation 2 : deux jours sans changement de signal ne créent pas deux alertes."""
+    # Série strictement croissante sur 15 jours : SMA5 reste constamment au-dessus de SMA10
+    prices = [100 + i * 2 for i in range(15)]
+    df = compute_indicators(_make_series(prices))
+    signals = detect_signals(df, asset="ALPHA", threshold=0.0)
+    assert len(signals) == 1
+    assert signals[0].signal_type == "BUY"
+
+
+def test_previous_zero_price_handling():
+    """Exigence 2 : une valeur précédente nulle est signalée sans division par zéro."""
+    df = _make_series([0.0, 100.0, 110.0])
+    result = compute_indicators(df)
+    assert bool(result.loc[1, "prev_zero_flag"]) is True
+    assert pd.isna(result.loc[1, "variation_pct"])
+    assert round(float(result.loc[2, "variation_pct"]), 2) == 0.10
+
+
+def test_validator_detects_missing_dates_and_invalid_values():
+    """Exigence 1 : détection des trous calendaires et valeurs invalides."""
+    df = pd.DataFrame(
+        {
+            "date": [date(2026, 1, 1), date(2026, 1, 3)],  # 2026-01-02 manquant
+            "asset": ["ALPHA", "ALPHA"],
+            "price": [100.0, -5.0],
+            "volume": [500, -10],
+        }
+    )
+    report = validate_asset_series(df, asset="ALPHA", expected_rows=3)
+    assert report.is_valid is False
+    assert report.invalid_prices_count == 1
+    assert report.invalid_volumes_count == 1
+    assert report.missing_dates == [date(2026, 1, 2)]
+
+
+def test_compare_thresholds():
+    """Exigence 4 : comparaison des signaux sous deux seuils."""
+    prices = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 108, 107, 106, 105, 104]
+    df = compute_indicators(_make_series(prices))
+    comp = compare_thresholds(df, asset="ALPHA", threshold_1=0.0, threshold_2=0.05)
+    assert comp.count_1 >= comp.count_2
