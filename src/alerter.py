@@ -1,5 +1,6 @@
 """Automatisation des alertes par e-mail (SMTP avec mode simulation/dry-run)."""
 
+from datetime import datetime, timezone
 from email.message import EmailMessage
 import os
 from pathlib import Path
@@ -35,8 +36,12 @@ def send_signal_alerts(
     if dry_run:
         out = Path(log_path)
         out.parent.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with out.open("a", encoding="utf-8") as f:
-            f.write(f"=== DRY-RUN EMAIL ===\nTo: {recipient}\nSubject: {subject}\n{body}\n\n")
+            f.write(
+                f"=== DRY-RUN EMAIL ({timestamp}) ===\n"
+                f"To: {recipient}\nSubject: {subject}\n{body}\n\n"
+            )
         return len(signals)
 
     msg = EmailMessage()
