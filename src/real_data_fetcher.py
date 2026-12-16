@@ -3,7 +3,8 @@
 from pathlib import Path
 from typing import Iterable, List
 import pandas as pd
-import yfinance as yf
+
+from src.data_loader import load_market_data
 
 DEFAULT_TICKERS: List[str] = ["AAPL", "MSFT", "GOOGL", "AMZN", "BTC-USD"]
 DEFAULT_REAL_CSV = Path("data/real_market_data.csv")
@@ -57,17 +58,22 @@ def fetch_real_market_data(
     if not ticker_list:
         raise ValueError("La liste des tickers ne peut pas être vide.")
 
-    raw = yf.download(
+    df = load_market_data(
+        source="yahoo",
         tickers=ticker_list,
         period=period,
         interval="1d",
-        group_by="ticker",
-        auto_adjust=True,
-        progress=False,
+        force_refresh=True,
     )
-    df = normalize_yfinance_frame(raw, ticker_list, num_days=num_days)
     if df.empty:
         raise ValueError(f"Aucune donnée retournée par Yahoo Finance pour : {ticker_list}")
+
+    df = (
+        df.sort_values(["asset", "date"])
+        .groupby("asset", group_keys=False)
+        .tail(num_days)
+        .reset_index(drop=True)
+    )
 
     if output_csv is not None:
         output_csv.parent.mkdir(parents=True, exist_ok=True)

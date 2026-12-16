@@ -30,12 +30,18 @@ def test_short_series_produces_no_sma10():
 
 def test_no_duplicate_alerts_without_signal_change():
     """Scénario de validation 2 : deux jours sans changement de signal ne créent pas deux alertes."""
-    # Série strictement croissante sur 15 jours : SMA5 reste constamment au-dessus de SMA10
-    prices = [100 + i * 2 for i in range(15)]
+    # La série part d'un état neutre, passe au-dessus, puis y reste sans répéter l'alerte.
+    prices = [100] * 10 + [110, 120, 130, 140, 150]
     df = compute_indicators(_make_series(prices))
     signals = detect_signals(df, asset="ALPHA", threshold=0.0)
     assert len(signals) == 1
     assert signals[0].signal_type == "BUY"
+
+
+def test_first_defined_state_does_not_emit_a_signal():
+    """Un premier état ABOVE défini établit la référence sans envoyer d'alerte."""
+    df = compute_indicators(_make_series([100 + i * 2 for i in range(15)]))
+    assert detect_signals(df, asset="ALPHA", threshold=0.0) == []
 
 
 def test_previous_zero_price_handling():
@@ -86,6 +92,29 @@ def test_validator_ignores_weekends_when_enabled():
     report = validate_asset_series(df, asset="AAPL", expected_rows=2, ignore_weekends=True)
     assert report.is_valid is True
     assert report.missing_dates == []
+
+
+def test_validator_business_calendar_ignores_weekends():
+    """Le mode business ne signale pas le samedi et dimanche comme des trous."""
+    df = pd.DataFrame(
+        {
+            "date": [date(2026, 1, 2), date(2026, 1, 5)],
+            "asset": ["AAPL", "AAPL"],
+            "price": [180.0, 182.0],
+            "volume": [10000, 12000],
+        }
+    )
+    report = validate_asset_series(df, asset="AAPL", expected_rows=2, calendar_mode="business")
+    assert report.is_valid is True
+    assert report.missing_dates == []
+
+
+def test_empty_series_is_rejected():
+    """Une série vide est invalide même lorsque ses colonnes sont présentes."""
+    df = pd.DataFrame(columns=["date", "asset", "price", "volume"])
+    report = validate_asset_series(df, asset="ALPHA")
+    assert report.is_valid is False
+    assert report.total_rows == 0
 
 
 def test_normalize_yfinance_frame():

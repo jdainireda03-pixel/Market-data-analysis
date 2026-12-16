@@ -16,6 +16,8 @@ __pycache__/
 # Données générées et exports
 exports/
 *.log
+data/cache/*.csv
+!data/cache/.gitkeep
 
 # IDE
 .vscode/
