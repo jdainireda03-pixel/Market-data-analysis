@@ -1,9 +1,14 @@
-pandas>=2.2.0
-numpy>=1.26.0
-sympy>=1.13.0
-plotly>=5.20.0
-matplotlib>=3.8.0
-streamlit>=1.35.0
+# Backend & Analyse (Personne A)
+pandas>=2.0.0
+numpy>=1.24.0
+sympy>=1.12
 yfinance>=0.2.40
-python-dotenv>=1.0.1
+python-dotenv>=1.0.0
+
+# Visualisation & Dashboard (Personne B)
+streamlit>=1.30.0
+plotly>=5.18.0
+matplotlib>=3.8.0
+
+# Tests
 pytest>=8.0.0

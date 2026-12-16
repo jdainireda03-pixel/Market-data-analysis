@@ -1,1 +1,1 @@
-"""Package principal de la plateforme d'analyse des tendances du marché."""
+"""Package backend pour l'analyse des tendances du marché (Sujet 24)."""

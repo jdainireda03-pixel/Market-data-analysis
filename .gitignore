@@ -1,23 +1,29 @@
-# Environnements virtuels
-venv/
-.venv/
-env/
-
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
-.pytest_cache/
+dist/
+build/
+.venv/
+venv/
+env/
 
-# Variables d'environnement et secrets
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
 .env
 
-# Données générées et exports
+# Runtime outputs & Yahoo cache
+data/cache/*.csv
 exports/
 *.log
 
-# IDE
+# OS / IDE
+.DS_Store
+Thumbs.db
 .vscode/
 .idea/
-.DS_Store
