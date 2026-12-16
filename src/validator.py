@@ -9,6 +9,7 @@ def validate_asset_series(
     df: pd.DataFrame,
     asset: str,
     expected_rows: int = 120,
+    ignore_weekends: bool = False,
 ) -> ValidationReport:
     """Contrôle les prix, volumes, doublons et trous dans la série d'un actif."""
     if df.empty:
@@ -38,7 +39,10 @@ def validate_asset_series(
         gap = (curr_d - prev_d).days
         if gap > 1:
             for offset in range(1, gap):
-                missing_dates.append(prev_d + timedelta(days=offset))
+                missing_day = prev_d + timedelta(days=offset)
+                if ignore_weekends and missing_day.weekday() >= 5:
+                    continue
+                missing_dates.append(missing_day)
 
     is_valid = (
         len(ordered) == expected_rows

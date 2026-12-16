@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from src.analyzer import compute_indicators
+from src.real_data_fetcher import normalize_yfinance_frame
 from src.signals import compare_thresholds, detect_signals
 from src.validator import validate_asset_series
 
@@ -69,3 +70,31 @@ def test_compare_thresholds():
     df = compute_indicators(_make_series(prices))
     comp = compare_thresholds(df, asset="ALPHA", threshold_1=0.0, threshold_2=0.05)
     assert comp.count_1 >= comp.count_2
+
+
+def test_validator_ignores_weekends_when_enabled():
+    """Les week-ends ne sont pas comptés comme des trous pour les données boursières réelles."""
+    # 2026-01-02 est un vendredi, 2026-01-05 est un lundi
+    df = pd.DataFrame(
+        {
+            "date": [date(2026, 1, 2), date(2026, 1, 5)],
+            "asset": ["AAPL", "AAPL"],
+            "price": [180.0, 182.0],
+            "volume": [10000, 12000],
+        }
+    )
+    report = validate_asset_series(df, asset="AAPL", expected_rows=2, ignore_weekends=True)
+    assert report.is_valid is True
+    assert report.missing_dates == []
+
+
+def test_normalize_yfinance_frame():
+    """Vérifie la normalisation d'un DataFrame MultiIndex issu de yfinance."""
+    idx = pd.to_datetime(["2026-01-02", "2026-01-05"])
+    cols = pd.MultiIndex.from_product([["AAPL"], ["Close", "Volume"]])
+    raw = pd.DataFrame([[180.5, 1000], [182.0, 1500]], index=idx, columns=cols)
+    df = normalize_yfinance_frame(raw, tickers=["AAPL"], num_days=120)
+    assert list(df.columns) == ["date", "asset", "price", "volume"]
+    assert len(df) == 2
+    assert df.loc[0, "asset"] == "AAPL"
+    assert df.loc[1, "price"] == 182.0
